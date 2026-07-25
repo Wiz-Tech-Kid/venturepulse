@@ -203,6 +203,24 @@ jupyter notebook notebooks/Model_Optimization.ipynb
   - classic Stage B baseline experiments using the cleaned feature matrix
 - `notebooks/feature_selection.ipynb` and `notebooks/features.ipynb`
   - investigate the feature engineering pipeline and validate derived predictors
+- `notebooks/deep_learning.ipynb`
+  - provides a lightweight deep-learning baseline entry point for the monthly inflation benchmark
+
+## Classical and lightweight deep-learning baselines
+
+The repository now keeps the classical forecasting workflow and the lightweight deep-learning benchmark explicitly separate:
+
+- Classical models and benchmark submissions live in the `submissions/` folder and are produced from the original-data benchmark workflow.
+- A lightweight LSTM baseline is implemented in `src/deep_learning.py` and can be executed with:
+
+```bash
+.venv/bin/python src/deep_learning.py
+```
+
+That script trains a simple sequence model, compares it with a recursive Ridge baseline on the same historical window, and writes outputs to:
+- `output/optimization/tables/lstm_vs_ridge_summary.csv`
+- `output/optimization/figures/lstm_validation_diagnostics.png`
+- `output/optimization/reports/lstm_validation_report.md`
 
 ## Notes on data provenance
 
