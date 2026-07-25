@@ -247,4 +247,4 @@ Check these files for a full audit trail:
 - Diagnostics and selection artifacts: stored under `output/optimization/`
 - Validation and provenance: tracked through `output/reports/`
 
-If you want, I can also add a provenance section that lists every data source and processing file in exact execution order.
+
