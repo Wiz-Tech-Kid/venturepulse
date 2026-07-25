@@ -62,94 +62,6 @@ def _coerce_numeric_frame(df: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
     return cleaned
 
 
-def _compact_label(value: Any) -> str:
-    """Return a stable feature-label fragment while preserving source wording."""
-
-    if value is None or pd.isna(value):
-        return ""
-    text = str(value or "").strip()
-    return re.sub(r"\s+", " ", text)
-
-
-def _combine_feature_label(*parts: Any) -> str:
-    labels = [_compact_label(part) for part in parts if _compact_label(part)]
-    return "_".join(labels)
-
-
-def _add_duplicate_feature_suffixes(dataset: pd.DataFrame, feature_column: str, value_column: str) -> pd.DataFrame:
-    """Preserve repeated Date/feature observations as separate wide columns."""
-
-    cleaned = dataset.copy()
-    duplicate_keys = cleaned.duplicated(subset=["Date", feature_column], keep=False)
-    if not duplicate_keys.any():
-        return cleaned
-
-    ordinals = cleaned.groupby(["Date", feature_column], sort=False).cumcount()
-    suffixes = (ordinals + 1).astype(str)
-    cleaned.loc[duplicate_keys & ordinals.gt(0), feature_column] = (
-        cleaned.loc[duplicate_keys & ordinals.gt(0), feature_column].astype(str)
-        + "_"
-        + suffixes.loc[duplicate_keys & ordinals.gt(0)]
-    )
-    cleaned[value_column] = pd.to_numeric(cleaned[value_column], errors="coerce")
-    return cleaned
-
-
-def _pivot_monthly_features(
-    dataset: pd.DataFrame,
-    *,
-    feature_column: str,
-    value_column: str,
-    preserve_duplicate_features: bool = False,
-) -> pd.DataFrame:
-    cleaned = dataset.dropna(subset=["Date", feature_column, value_column]).copy()
-    if cleaned.empty:
-        return pd.DataFrame(columns=["Date"])
-
-    cleaned["Date"] = cleaned["Date"].apply(_parse_month_like)
-    cleaned[value_column] = pd.to_numeric(cleaned[value_column], errors="coerce")
-    cleaned = cleaned.dropna(subset=["Date", value_column]).copy()
-    if cleaned.empty:
-        return pd.DataFrame(columns=["Date"])
-
-    if preserve_duplicate_features:
-        cleaned = _add_duplicate_feature_suffixes(cleaned, feature_column, value_column)
-
-    feature_order = [feature for feature in pd.unique(cleaned[feature_column]) if pd.notna(feature)]
-    wide = pd.pivot_table(
-        cleaned,
-        index="Date",
-        columns=feature_column,
-        values=value_column,
-        aggfunc="first",
-        sort=False,
-    )
-    wide = wide.reindex(columns=feature_order)
-    wide.columns.name = None
-    return wide.reset_index().sort_values("Date").reset_index(drop=True)
-
-
-def _expand_annual_observations_to_monthly(dataset: pd.DataFrame) -> pd.DataFrame:
-    rows: list[dict[str, Any]] = []
-    for _, row in dataset.iterrows():
-        raw_date = row.get("Date")
-        parsed_date = _parse_month_like(raw_date)
-        if pd.isna(parsed_date):
-            continue
-
-        raw_date_text = str(raw_date).strip()
-        if re.fullmatch(r"\d{4}", raw_date_text):
-            for month in range(1, 13):
-                expanded = dict(row)
-                expanded["Date"] = pd.Timestamp(year=parsed_date.year, month=month, day=1)
-                rows.append(expanded)
-        else:
-            expanded = dict(row)
-            expanded["Date"] = parsed_date
-            rows.append(expanded)
-    return pd.DataFrame(rows)
-
-
 def _infer_month_date_column(df: pd.DataFrame, column_name: str = "Date") -> pd.Series:
     if column_name in df.columns:
         return df[column_name].apply(_parse_month_like)
@@ -254,40 +166,25 @@ def preprocess_food_price_indices(dataset: pd.DataFrame) -> pd.DataFrame:
     cleaned = cleaned.dropna(how="all")
     if cleaned.empty:
         return pd.DataFrame(columns=["Date"])
-
-    header_index: Any | None = None
-    header_labels: list[str] = []
-    for row_index, row in cleaned.iterrows():
-        labels = [_compact_label(value) for value in row.tolist()]
-        if "Date" in labels and any(label in {"Food Price Index", "Meat", "Dairy", "Cereals", "Oils", "Sugar"} for label in labels):
-            header_index = row_index
-            header_labels = labels
-            break
-
-    if header_index is not None:
-        keep_positions = [idx for idx, label in enumerate(header_labels) if label]
-        cleaned = cleaned.iloc[cleaned.index.get_loc(header_index) + 1 :, keep_positions].copy()
-        cleaned.columns = [header_labels[idx] for idx in keep_positions]
-    elif "Date" not in cleaned.columns:
-        first_column = cleaned.columns[0]
-        cleaned = cleaned.rename(columns={first_column: "Date"})
-
-    if "Date" not in cleaned.columns:
-        return pd.DataFrame(columns=["Date"])
-
+    first_column = cleaned.columns[0]
+    cleaned = cleaned.rename(columns={first_column: "Date"})
     cleaned = cleaned.dropna(subset=["Date"]).copy()
     cleaned["Date"] = cleaned["Date"].apply(_parse_month_like)
     cleaned = cleaned.dropna(subset=["Date"]).copy()
     cleaned = cleaned.sort_values("Date").reset_index(drop=True)
 
-    numeric_columns = []
-    for column in cleaned.columns:
-        if column == "Date":
-            continue
-        numeric_values = pd.to_numeric(cleaned[column], errors="coerce")
-        if numeric_values.notna().any():
-            cleaned[column] = numeric_values
-            numeric_columns.append(column)
+    rename_map = {
+        "Food Price Index": "food_price_index",
+        "Meat": "meat",
+        "Dairy": "dairy",
+        "Cereals": "cereals",
+        "Oils": "oils",
+        "Sugar": "sugar",
+    }
+    for src, target in rename_map.items():
+        if src in cleaned.columns:
+            cleaned[target] = cleaned[src]
+    numeric_columns = [column for column in ["food_price_index", "meat", "dairy", "cereals", "oils", "sugar"] if column in cleaned.columns]
     cleaned = _coerce_numeric_frame(cleaned, numeric_columns)
     cleaned = cleaned.drop_duplicates(subset=["Date"]).sort_values("Date").reset_index(drop=True)
     return cleaned[["Date", *numeric_columns]]
@@ -335,8 +232,8 @@ def preprocess_producer_price_index(dataset: pd.DataFrame) -> pd.DataFrame:
 
     if not rows:
         return pd.DataFrame(columns=["Date", "indicator", "value", "series_code"])
-    result = pd.DataFrame(rows).dropna(subset=["value"]).sort_values(["Date", "series_code"]).reset_index(drop=True)
-    return _pivot_monthly_features(result, feature_column="series_code", value_column="value")
+    result = pd.DataFrame(rows).dropna(subset=["value"]).sort_values(["indicator", "Date"]).reset_index(drop=True)
+    return result
 
 
 def preprocess_imports_table(dataset: pd.DataFrame) -> pd.DataFrame:
@@ -525,73 +422,6 @@ def preprocess_annual_to_monthly(dataset: pd.DataFrame, value_column: str = "Val
     return pd.DataFrame(rows).sort_values("Date").reset_index(drop=True)
 
 
-def preprocess_monthly_observation_indicators(dataset: pd.DataFrame) -> pd.DataFrame:
-    cleaned = dataset.copy()
-    cleaned.columns = [str(column).strip() if column is not None else "" for column in cleaned.columns]
-    required_columns = {"indicator", "Unit", "Date", "Value"}
-    if not required_columns.issubset(cleaned.columns):
-        return cleaned.copy()
-
-    cleaned = cleaned.dropna(subset=["indicator", "Date", "Value"]).copy()
-    indicator_labels = set(cleaned["indicator"].apply(_compact_label))
-    if {"Food & Non-", "Alcohol"}.issubset(indicator_labels):
-        cleaned = cleaned[cleaned["indicator"].apply(_compact_label) != "Alcohol"].copy()
-        cleaned.loc[
-            cleaned["indicator"].apply(_compact_label) == "Food & Non-",
-            "indicator",
-        ] = "Food_and_Non_Alcoholic_Beverages_Index"
-    cleaned["Value"] = pd.to_numeric(cleaned["Value"], errors="coerce")
-    cleaned = cleaned.dropna(subset=["Value"]).copy()
-    if cleaned.empty:
-        return pd.DataFrame(columns=["Date"])
-
-    unit_counts = cleaned.groupby("indicator", dropna=False)["Unit"].nunique(dropna=True)
-    multi_unit_indicators = set(unit_counts[unit_counts.gt(1)].index)
-
-    if multi_unit_indicators:
-        cleaned["feature_name"] = cleaned.apply(
-            lambda row: _combine_feature_label(row["indicator"], row["Unit"])
-            if row["indicator"] in multi_unit_indicators
-            else _compact_label(row["indicator"]),
-            axis=1,
-        )
-    else:
-        cleaned["feature_name"] = cleaned["indicator"].apply(_compact_label)
-
-    return _pivot_monthly_features(cleaned, feature_column="feature_name", value_column="Value")
-
-
-def preprocess_botswana_aggregate_measurements(
-    dataset: pd.DataFrame,
-    *,
-    exclude_indicators: set[str] | None = None,
-) -> pd.DataFrame:
-    cleaned = dataset.copy()
-    cleaned.columns = [str(column).strip() if column is not None else "" for column in cleaned.columns]
-    required_columns = {"district", "indicator", "Unit", "Date", "Value"}
-    if not required_columns.issubset(cleaned.columns):
-        return preprocess_annual_to_monthly(cleaned, value_column="Value")
-
-    cleaned = cleaned.dropna(subset=["district", "indicator", "Unit", "Date", "Value"]).copy()
-    cleaned = cleaned[cleaned["district"].astype(str).str.strip().eq("Botswana")].copy()
-    if exclude_indicators:
-        excluded = {_compact_label(indicator) for indicator in exclude_indicators}
-        cleaned = cleaned[~cleaned["indicator"].apply(_compact_label).isin(excluded)].copy()
-    if cleaned.empty:
-        return pd.DataFrame(columns=["Date"])
-
-    cleaned["Value"] = pd.to_numeric(cleaned["Value"], errors="coerce")
-    cleaned = cleaned.dropna(subset=["Value"]).copy()
-    cleaned["feature_name"] = cleaned.apply(lambda row: _combine_feature_label(row["indicator"], row["Unit"]), axis=1)
-    monthly = _expand_annual_observations_to_monthly(cleaned)
-    return _pivot_monthly_features(
-        monthly,
-        feature_column="feature_name",
-        value_column="Value",
-        preserve_duplicate_features=True,
-    )
-
-
 def preprocess_exchange_rate_table(dataset: pd.DataFrame) -> pd.DataFrame:
     cleaned = dataset.copy()
     cleaned.columns = [str(column).strip() if column is not None else "" for column in cleaned.columns]
@@ -662,12 +492,9 @@ def preprocess_external_dataset(dataset_name: str, dataset: pd.DataFrame, source
     if "consumer_price_index" in name or "consumer price index" in name:
         return preprocess_consumer_price_index(dataset)
     if "observationdata_dioidmb" in name or "dioidmb" in name:
-        return preprocess_botswana_aggregate_measurements(
-            dataset,
-            exclude_indicators={"Cattle", "Goats", "Sheep", "Chicken", "Pigs"},
-        )
+        return preprocess_annual_to_monthly(dataset, value_column="Value")
     if "observationdata_qhkxkob" in name or "qhkxkob" in name:
-        return preprocess_botswana_aggregate_measurements(dataset)
+        return preprocess_annual_to_monthly(dataset, value_column="Value")
     if "total number" in name or "totalnumber" in name:
         return preprocess_annual_to_monthly(dataset, value_column="Value")
     if "f6-10" in name:
@@ -675,5 +502,12 @@ def preprocess_external_dataset(dataset_name: str, dataset: pd.DataFrame, source
     if "f6-13" in name:
         return preprocess_real_exchange_rate_index(dataset)
     if "observationdata_bkgkbwg" in name or "bkgkbwg" in name:
-        return preprocess_monthly_observation_indicators(dataset)
+        processed = dataset.copy()
+        processed.columns = [str(column).strip() for column in processed.columns]
+        processed = processed.dropna(subset=["Date"]).copy()
+        processed["Date"] = processed["Date"].apply(_parse_month_like)
+        processed = processed.dropna(subset=["Date"]).copy()
+        processed["Value"] = pd.to_numeric(processed["Value"], errors="coerce")
+        processed = processed.dropna(subset=["Value"]).drop_duplicates(subset=["Date", "indicator"]).sort_values("Date").reset_index(drop=True)
+        return processed
     return dataset.copy()
