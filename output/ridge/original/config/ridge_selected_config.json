@@ -1,0 +1,50 @@
+{
+  "selected_from": "historical_recursive_annual_backtests_2020_2023",
+  "target_column": "food_price_inflation",
+  "date_column": "Date",
+  "data_path": "data/merged/od_merged.csv",
+  "forecast_strategy": "recursive_annual_fixed_origin",
+  "backtest_years": [
+    2020,
+    2021,
+    2022,
+    2023
+  ],
+  "selected_ridge_model_name": "ridge_selected_original",
+  "selected_alpha": 56.23413251903491,
+  "selected_feature_config": {
+    "name": "lags_1_6_roll3_6_12",
+    "lags": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "rolling_means": [
+      3,
+      6,
+      12
+    ],
+    "rolling_stds": [
+      3,
+      6
+    ],
+    "include_calendar": true,
+    "include_official_lagged_predictors": false,
+    "exog_lags": [
+      1,
+      3,
+      6,
+      12
+    ],
+    "exog_rolling_means": [
+      3,
+      6,
+      12
+    ]
+  },
+  "selected_exog_columns": [],
+  "information_boundary": "Each forecast year uses only data through the previous December."
+}

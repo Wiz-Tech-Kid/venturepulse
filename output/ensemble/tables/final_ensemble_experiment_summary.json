@@ -1,0 +1,71 @@
+{
+  "reference_phase1_kaggle_rmse": 0.50666,
+  "standalone_best_model_all_years": "sarima",
+  "standalone_best_mean_annual_rmse": 3.559154227261058,
+  "champion_model": "ensemble_equal_sarima_xgboost",
+  "champion_reason": "Eligible ensemble passed forward RMSE, worst-year, and stability criteria.",
+  "component_models_available": [
+    "ridge",
+    "sarima",
+    "xgboost"
+  ],
+  "weighted_ensemble_component_models": [
+    "ridge",
+    "sarima",
+    "xgboost"
+  ],
+  "final_weighted_ensemble_weights_from_2020_2023_oos": {
+    "ridge": 0.0,
+    "sarima": 0.55,
+    "xgboost": 0.45
+  },
+  "split_candidate_submission_paths": {
+    "ridge": "submissions/submission_ensemble_candidate_ridge.csv",
+    "sarima": "submissions/submission_ensemble_candidate_sarima.csv",
+    "xgboost": "submissions/submission_ensemble_candidate_xgboost.csv",
+    "ensemble_equal_ridge_sarima": "submissions/submission_ensemble_candidate_ensemble_equal_ridge_sarima.csv",
+    "ensemble_equal_ridge_xgboost": "submissions/submission_ensemble_candidate_ensemble_equal_ridge_xgboost.csv",
+    "ensemble_equal_sarima_xgboost": "submissions/submission_ensemble_candidate_ensemble_equal_sarima_xgboost.csv",
+    "ensemble_equal_three_model": "submissions/submission_ensemble_candidate_ensemble_equal_three_model.csv",
+    "ensemble_weighted_historical_oos": "submissions/submission_ensemble_candidate_ensemble_weighted_historical_oos.csv"
+  },
+  "champion_submission_paths_created": [
+    "submissions/submission_ensemble_equal_sarima_xgboost.csv"
+  ],
+  "submission_paths_created": [
+    "submissions/submission_ensemble_candidate_ridge.csv",
+    "submissions/submission_ensemble_candidate_sarima.csv",
+    "submissions/submission_ensemble_candidate_xgboost.csv",
+    "submissions/submission_ensemble_candidate_ensemble_equal_ridge_sarima.csv",
+    "submissions/submission_ensemble_candidate_ensemble_equal_ridge_xgboost.csv",
+    "submissions/submission_ensemble_candidate_ensemble_equal_sarima_xgboost.csv",
+    "submissions/submission_ensemble_candidate_ensemble_equal_three_model.csv",
+    "submissions/submission_ensemble_candidate_ensemble_weighted_historical_oos.csv",
+    "submissions/submission_ensemble_equal_sarima_xgboost.csv"
+  ],
+  "residual_correlation": {
+    "ridge": {
+      "ridge": 1.0,
+      "sarima": 0.8887799052627465,
+      "xgboost": 0.9528770270663784
+    },
+    "sarima": {
+      "ridge": 0.8887799052627465,
+      "sarima": 1.0,
+      "xgboost": 0.7814545997359854
+    },
+    "xgboost": {
+      "ridge": 0.9528770270663784,
+      "sarima": 0.7814545997359854,
+      "xgboost": 1.0
+    }
+  },
+  "important_outputs": {
+    "all_predictions": "output/ensemble/tables/all_model_and_ensemble_predictions.csv",
+    "all_ranking": "output/ensemble/tables/all_model_and_ensemble_ranking_all_years.csv",
+    "forward_ranking": "output/ensemble/tables/all_model_and_ensemble_ranking_forward_years.csv",
+    "champion_summary": "output/ensemble/tables/champion_selection_summary.csv",
+    "forecast_2024_all": "output/ensemble/forecasts/ensemble_forecast_2024_all_models.csv",
+    "split_submission_manifest": "output/ensemble/forecasts/ensemble_candidate_submission_manifest.csv"
+  }
+}

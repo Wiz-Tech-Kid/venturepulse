@@ -1,0 +1,2 @@
+champion_model,champion_reason,ridge_forward_mean_annual_rmse,ridge_forward_worst_year_rmse,best_non_ridge_model,best_non_ridge_forward_mean_annual_rmse,minimum_required_relative_improvement,max_allowed_worst_year_deterioration,max_allowed_stability_deterioration
+ensemble_equal_sarima_xgboost,"Eligible ensemble passed forward RMSE, worst-year, and stability criteria.",6.038926483441553,7.36439336459429,ensemble_equal_sarima_xgboost,4.7625059698984735,0.01,1.05,1.25

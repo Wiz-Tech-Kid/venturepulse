@@ -1,0 +1,2 @@
+phase1_submission_path,inferred_alpha,max_absolute_difference,mean_absolute_difference,vector_rmse,reproduction_tolerance,reproduced_within_tolerance
+submission/submission_ridge.csv,0.01,1.614195131881436,1.0044233076894507,1.0810826310784092,1e-08,False

@@ -1,0 +1,2 @@
+path,rows,columns,date_min,date_max,target_min,target_max,target_mean
+data/merged/od_merged.csv,288,47,2000-01,2023-12,-1.352657,25.089606,6.719765649305555

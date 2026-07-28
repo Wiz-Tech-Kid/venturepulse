@@ -1,0 +1,2 @@
+dataset,path,rows,columns,date_min,date_max,target,target_min,target_max,missing_cells,duplicate_months
+od_merged,data/merged/od_merged.csv,288,47,2000-01,2023-12,food_price_inflation,-1.352657,25.089606,0,0
